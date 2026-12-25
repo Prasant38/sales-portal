@@ -29,13 +29,13 @@ Angular UI + Node/Express API that keeps all invoice data in yearly Excel workbo
 Portal\
   core\     Shared API (TypeScript): Hono routes, Excel workbook store, auth, calculations
   server\   Node host  – stores workbooks on disk (data\<year>Data.xlsx)        http://localhost:3000
-  worker\   Cloudflare Worker host – stores workbooks in an R2 bucket, serves the built client
+  worker\   Cloudflare Worker host – stores workbooks in D1 (or R2), serves the built client
   client\   Angular 22 + Angular Material + Chart.js                            http://localhost:4200 (dev proxy → 3000)
   data\     products.json, users.json, <year>Data.xlsx (Node host; created on first run)
 ```
 
 The same `core` package runs in both hosts; only the storage adapter differs
-(`server\src\fsStorage.ts` vs `worker\src\r2Storage.ts`).
+(`server\src\fsStorage.ts` vs `worker\src\d1Storage.ts` / `r2Storage.ts`).
 
 ## Run (development)
 
@@ -46,28 +46,31 @@ npm run dev           # builds core, then runs core watch + API (3000) + Angular
 
 Open http://localhost:4200 and sign in with `admin` / `admin`.
 
-## Deploy option 1 – Cloudflare (Worker + R2, everything on Cloudflare)
+## Deploy option 1 – Cloudflare (Worker + D1, everything on Cloudflare, free tier, no card)
 
-Prerequisites: a Cloudflare account with **R2 enabled** (Dashboard → R2 Object Storage → Get started; a payment
-method is required even for the free tier) and `npx wrangler login` done once on your machine.
+Prerequisites: a Cloudflare account and `npx wrangler login` done once on your machine. Workers and D1 free tiers need
+no payment method (100k requests/day, 5 GB D1 storage, 100k D1 writes/day – far above what this app uses).
 
 ```powershell
 cd worker
-npx wrangler r2 bucket create sales-portal-data   # once
+npx wrangler d1 create sales-portal-data     # once; paste the printed database_id into worker\wrangler.jsonc
 cd ..
-npm run cf:deploy                                  # builds core + client, deploys worker with the client as static assets
+npm run cf:deploy                            # builds core + client, deploys worker with the client as static assets
 ```
 
-Wrangler prints the URL (`https://sales-portal.<your-subdomain>.workers.dev`). The Excel workbooks live as
-`<year>Data.xlsx` objects in the `sales-portal-data` bucket (download them from the app or the R2 dashboard).
-Optional secrets/vars: `npx wrangler secret put AUTH_SECRET`, `CORS_ORIGIN` (only for cross-origin front-ends).
-Local preview with an emulated bucket: `npm run cf:dev`.
+Wrangler prints the URL (`https://sales-portal.<your-subdomain>.workers.dev`). Sign in with `admin` / `admin` and
+change the password immediately – the site is public. The Excel workbooks are stored as `<year>Data.xlsx` blobs in the
+D1 database (table `objects`) and can be downloaded from the Invoices page at any time.
+Optional: `npx wrangler secret put AUTH_SECRET`; `CORS_ORIGIN` only for cross-origin front-ends.
+Local preview with an emulated database: `npm run cf:dev`.
+If you prefer R2 (requires a payment method on the account), swap `d1_databases` for the `r2_buckets` binding shown in
+`worker\wrangler.jsonc` – the Worker picks whichever binding is present.
 
 Notes for the Worker host:
 - Logging out invalidates all sessions of that user (token versioning), since Workers have no shared memory.
 - `worker\src\runtime-fixes.ts` works around a hang in the browser build of ExcelJS under the Workers runtime
   (browserify's `process.nextTick` shim loses its drain timer at request boundaries).
-
+- D1 rows are limited to 1 MB; a yearly workbook with a few thousand invoices stays well under that.
 ## Deploy option 2 – your own Node host (VPS / PC)
 
 ```powershell
@@ -91,5 +94,6 @@ For Cloudflare Pages use root directory `client`, build command `npm run build`,
 - The Excel files are rewritten from the parsed data on every save, so keep the header structure intact if you
   edit them by hand. Rows are matched by Product name â†’ Variant name â†’ Quantity/Price headers.
 - Products or variants that already have invoice data cannot be deleted (to protect the Excel columns).
+
 
 

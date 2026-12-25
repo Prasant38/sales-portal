@@ -6,12 +6,12 @@
 // Running zero-delay, argument-less timeouts as microtasks removes the cancellation window.
 const nativeSetTimeout = globalThis.setTimeout;
 
-globalThis.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+globalThis.setTimeout = ((handler: string | ((...a: unknown[]) => void), timeout?: number, ...args: unknown[]) => {
   if (typeof handler === 'function' && (timeout === undefined || timeout === 0) && args.length === 0) {
     queueMicrotask(() => handler());
     return 0;
   }
-  return nativeSetTimeout(handler, timeout, ...args);
+  return (nativeSetTimeout as (...a: unknown[]) => number)(handler, timeout, ...args);
 }) as typeof setTimeout;
 
 export {};

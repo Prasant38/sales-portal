@@ -9,12 +9,15 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "r2_buckets": [
+  "d1_databases": [
     {
-      "binding": "BUCKET",
-      "bucket_name": "sales-portal-data"
+      "binding": "DB",
+      "database_name": "sales-portal-data",
+      "database_id": "66edbb76-01b3-403f-b6eb-bcafc6bb4df0"
     }
   ],
+  // Alternative storage (needs R2 enabled on the account, i.e. a payment method): remove d1_databases and use
+  // "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "sales-portal-data" }],
   "observability": {
     "enabled": true
   }
