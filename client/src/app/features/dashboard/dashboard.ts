@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+﻿import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -78,12 +78,12 @@ export class DashboardPage {
     const d = this.data();
     if (!d) return null;
     const rows = d.products.flatMap((p, i) =>
-      p.variants.map(v => ({ label: p.variants.length > 1 || v.id !== '_' ? `${p.name} · ${v.name}` : p.name, quantity: v.quantity, amount: v.amount, color: PALETTE[i % PALETTE.length] }))
+      p.variants.map(v => ({ label: p.variants.length > 1 || v.id !== '_' ? `${p.name} Â· ${v.name}` : p.name, quantity: v.quantity, amount: v.amount, color: PALETTE[i % PALETTE.length] }))
     ).filter(r => r.quantity > 0 || r.amount > 0);
     return {
       labels: rows.map(r => r.label),
       datasets: [
-        { label: 'Amount (₹)', data: rows.map(r => r.amount), backgroundColor: rows.map(r => r.color), borderRadius: 4, yAxisID: 'y' },
+        { label: 'Amount (â‚¹)', data: rows.map(r => r.amount), backgroundColor: rows.map(r => r.color), borderRadius: 4, yAxisID: 'y' },
         { label: 'Quantity', data: rows.map(r => r.quantity), backgroundColor: rows.map(r => r.color + '66'), borderRadius: 4, yAxisID: 'y1' }
       ]
     };
@@ -114,7 +114,7 @@ export class DashboardPage {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${inr(Number(ctx.raw))}` } } },
-    scales: { y: { beginAtZero: true, ticks: { callback: v => inr(Number(v)) } } }
+    scales: { y: { beginAtZero: true, ticks: { precision: 0, callback: v => inr(Number(v)) } } }
   };
 
   protected readonly doughnutOptions: ChartConfiguration<'doughnut'>['options'] = {
@@ -128,7 +128,7 @@ export class DashboardPage {
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom' } },
     scales: {
-      y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Amount' }, ticks: { callback: v => inr(Number(v)) } },
+      y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Amount' }, ticks: { precision: 0, callback: v => inr(Number(v)) } },
       y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Quantity' } }
     }
   };
@@ -138,7 +138,7 @@ export class DashboardPage {
     responsive: true,
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${inr(Number(ctx.raw))}` } } },
-    scales: { x: { beginAtZero: true, ticks: { callback: v => inr(Number(v)) } } }
+    scales: { x: { beginAtZero: true, ticks: { precision: 0, callback: v => inr(Number(v)) } } }
   };
 
   protected readonly countOptions: ChartConfiguration<'bar'>['options'] = {
@@ -157,3 +157,4 @@ export class DashboardPage {
     return total ? (amount / total) * 100 : 0;
   }
 }
+

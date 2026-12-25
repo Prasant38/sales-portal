@@ -40,3 +40,12 @@ body { font-family: Roboto, "Helvetica Neue", sans-serif; background: var(--mat-
 .snack-error { --mdc-snackbar-container-color: #b00020; --mdc-snackbar-supporting-text-color: #fff; --mat-snack-bar-button-color: #fff; }
 
 .mat-mdc-dialog-surface { border-radius: 14px !important; }
+
+// The toolbar year select overrides theme tokens to render white on blue; the dropdown panel is
+// rendered inside the select element (popover), so restore the normal light-surface tokens there.
+.year-panel {
+  --mat-sys-on-surface: #1d1b20;
+  --mat-sys-on-surface-variant: #49454f;
+  --mat-sys-primary: #1f4e78;
+  --mat-sys-outline: #79747e;
+}

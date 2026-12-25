@@ -13,7 +13,7 @@
 
     <mat-form-field appearance="outline" class="year-field" subscriptSizing="dynamic">
       <mat-label>Year</mat-label>
-      <mat-select [value]="years.selected()" (valueChange)="years.select($event)">
+      <mat-select [value]="years.selected()" (valueChange)="years.select($event)" panelClass="year-panel">
         @for (y of years.years(); track y) {
           <mat-option [value]="y">{{ y }}</mat-option>
         }
