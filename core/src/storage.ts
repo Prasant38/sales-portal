@@ -5,6 +5,8 @@
 export interface Storage {
   get(key: string): Promise<Uint8Array | null>;
   put(key: string, data: Uint8Array): Promise<void>;
+  /** Writes only when the key does not exist yet; returns true when this call created it. */
+  putIfAbsent(key: string, data: Uint8Array): Promise<boolean>;
   delete(key: string): Promise<void>;
   /** Keys that start with the given prefix (or all keys). */
   list(prefix?: string): Promise<string[]>;

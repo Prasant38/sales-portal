@@ -14,6 +14,13 @@ export class R2Storage implements Storage {
     await this.bucket.put(key, data);
   }
 
+  async putIfAbsent(key: string, data: Uint8Array): Promise<boolean> {
+    // Best effort: R2 has no atomic create-if-absent for arbitrary keys
+    if (await this.bucket.head(key)) return false;
+    await this.bucket.put(key, data);
+    return true;
+  }
+
   async delete(key: string): Promise<void> {
     await this.bucket.delete(key);
   }

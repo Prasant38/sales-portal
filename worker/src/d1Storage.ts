@@ -27,6 +27,16 @@ export class D1Storage implements Storage {
       .run();
   }
 
+  async putIfAbsent(key: string, data: Uint8Array): Promise<boolean> {
+    await this.init();
+    const blob = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
+    const result = await this.db
+      .prepare('INSERT OR IGNORE INTO objects (key, data, updated_at) VALUES (?1, ?2, ?3)')
+      .bind(key, blob, new Date().toISOString())
+      .run();
+    return (result.meta.changes ?? 0) > 0;
+  }
+
   async delete(key: string): Promise<void> {
     await this.init();
     await this.db.prepare('DELETE FROM objects WHERE key = ?1').bind(key).run();

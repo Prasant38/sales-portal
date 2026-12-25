@@ -32,6 +32,17 @@ export class FsStorage implements Storage {
     }
   }
 
+  async putIfAbsent(key: string, data: Uint8Array): Promise<boolean> {
+    await fs.mkdir(this.dir, { recursive: true });
+    try {
+      await fs.writeFile(this.resolve(key), data, { flag: 'wx' });
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw err;
+    }
+  }
+
   async delete(key: string): Promise<void> {
     await fs.rm(this.resolve(key), { force: true });
   }

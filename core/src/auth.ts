@@ -1,5 +1,5 @@
 import { HttpError } from './errors';
-import { getJson, getText, putJson, putText, Storage } from './storage';
+import { getJson, getText, putJson, Storage } from './storage';
 
 const USERS_KEY = 'users.json';
 const SECRET_KEY = '.auth-secret';
@@ -135,9 +135,11 @@ export class AuthService {
   private async loadOrCreateSecret(): Promise<string> {
     const existing = (await getText(this.storage, SECRET_KEY))?.trim();
     if (existing) return existing;
-    const secret = toHex(randomBytes(32));
-    await putText(this.storage, SECRET_KEY, secret);
-    return secret;
+    // Several cold isolates may race here: only the first write wins, and everyone re-reads that value
+    await this.storage.putIfAbsent(SECRET_KEY, encoder.encode(toHex(randomBytes(32))));
+    const stored = (await getText(this.storage, SECRET_KEY))?.trim();
+    if (!stored) throw new Error('Unable to initialise the auth secret');
+    return stored;
   }
 
   private async loadUsers(): Promise<UserRecord[]> {
