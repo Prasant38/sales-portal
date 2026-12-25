@@ -49,7 +49,39 @@ npm start             # serves API + built UI on http://localhost:3000
 ```
 
 Environment variables: `PORT` (default 3000), `DATA_DIR` (default `.\data`), `AUTH_SECRET` (token signing key;
-auto-generated into `data\.auth-secret` when not set).
+auto-generated into `data\.auth-secret` when not set), `CORS_ORIGIN` (comma-separated list of allowed front-end
+origins; all origins allowed when unset).
+
+## Deploying
+
+The API writes Excel files to disk, so it needs a **Node host with a persistent disk** (a VPS, Render/Railway/Fly.io
+with a volume, or your own PC). Static hosts such as **Cloudflare Pages** can only serve the Angular client.
+
+### Option A – everything on one Node host (simplest)
+
+```powershell
+npm run build   # installs sub-project deps, compiles server and client
+npm start       # Express serves the API and the built UI on PORT
+```
+
+### Option B – client on Cloudflare Pages, API elsewhere
+
+1. Deploy the `server\` folder to a Node host with persistent storage and note its public URL
+   (e.g. `https://sales-api.example.com`). Set `CORS_ORIGIN` to your Pages URL.
+   *Tip:* a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) can
+   expose the API running on your own PC, keeping the Excel files local.
+2. In Cloudflare Pages create the project from this repository with:
+
+   | Setting | Value |
+   |---|---|
+   | Root directory | `client` |
+   | Build command | `npm run build` |
+   | Build output directory | `dist/client/browser` |
+   | Environment variable | `API_BASE_URL` = `https://sales-api.example.com` |
+
+   `client\public\_redirects` is included so deep links (e.g. `/invoices`) resolve to the SPA.
+   `API_BASE_URL` is baked into the bundle at build time by `client\scripts\build.mjs`; leave it unset for
+   same-origin deployments.
 
 ## Notes
 

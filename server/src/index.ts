@@ -9,7 +9,9 @@ import { InvoiceService } from './invoiceService';
 import { HttpError, ProductStore } from './productStore';
 
 const app = express();
-app.use(cors());
+// Restrict browsers to the deployed front-end origin(s) when CORS_ORIGIN is set (comma separated); otherwise allow all
+const corsOrigins = (process.env.CORS_ORIGIN ?? '').split(',').map(s => s.trim()).filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : {}));
 app.use(express.json({ limit: '1mb' }));
 // Never let browsers cache API responses (back/forward cache must not expose data after logout)
 app.use('/api', (_req, res, next) => {

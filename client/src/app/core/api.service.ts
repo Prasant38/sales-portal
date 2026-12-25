@@ -1,12 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { API_URL } from './api-base';
 import { Dashboard, Invoice, InvoiceRecord, PartySummary, Product } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
-  private base = '/api';
+  private base = API_URL;
 
   // Products
   getProducts(): Observable<Product[]> {

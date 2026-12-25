@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
+import { API_URL } from './api-base';
 
 export interface AuthUser {
   username: string;
@@ -36,7 +37,7 @@ export class AuthService {
   }
 
   login(username: string, password: string): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>('/api/auth/login', { username, password }).pipe(
+    return this.http.post<LoginResponse>(`${API_URL}/auth/login`, { username, password }).pipe(
       tap(res => {
         this.session.set(res);
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(res));
@@ -49,14 +50,14 @@ export class AuthService {
     const token = this.token;
     this.clear();
     if (token) {
-      this.http.post('/api/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } }).subscribe({ error: () => undefined });
+      this.http.post(`${API_URL}/auth/logout`, {}, { headers: { Authorization: `Bearer ${token}` } }).subscribe({ error: () => undefined });
     }
     // replaceUrl so the protected page is not left in history for the Back button
     this.router.navigate(['/login'], { replaceUrl: true, state: reason ? { reason } : undefined });
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.post<void>('/api/auth/change-password', { currentPassword, newPassword });
+    return this.http.post<void>(`${API_URL}/auth/change-password`, { currentPassword, newPassword });
   }
 
   private clear(): void {
