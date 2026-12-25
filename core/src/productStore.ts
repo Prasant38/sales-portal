@@ -1,6 +1,8 @@
-import fs from 'fs/promises';
-import { DATA_DIR, PRODUCTS_FILE } from './config';
+import { HttpError } from './errors';
+import { getJson, putJson, Storage } from './storage';
 import { Product, ProductsConfig, Variant } from './types';
+
+const PRODUCTS_KEY = 'products.json';
 
 const DEFAULT_CONFIG: ProductsConfig = {
   products: [
@@ -35,25 +37,19 @@ export function slugify(name: string): string {
 }
 
 export class ProductStore {
-  private cache: ProductsConfig | null = null;
+  constructor(private storage: Storage) {}
 
+  /** Always read from storage: the Worker runs in many isolates, so an in-memory cache would go stale. */
   async load(): Promise<ProductsConfig> {
-    if (this.cache) return this.cache;
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    try {
-      const raw = await fs.readFile(PRODUCTS_FILE, 'utf8');
-      this.cache = JSON.parse(raw) as ProductsConfig;
-    } catch {
-      this.cache = structuredClone(DEFAULT_CONFIG);
-      await this.save(this.cache);
-    }
-    return this.cache;
+    const config = await getJson<ProductsConfig>(this.storage, PRODUCTS_KEY);
+    if (config && Array.isArray(config.products)) return config;
+    const fresh = structuredClone(DEFAULT_CONFIG);
+    await this.save(fresh);
+    return fresh;
   }
 
   async save(config: ProductsConfig): Promise<void> {
-    this.cache = config;
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(PRODUCTS_FILE, JSON.stringify(config, null, 2), 'utf8');
+    await putJson(this.storage, PRODUCTS_KEY, config);
   }
 
   async list(): Promise<Product[]> {
@@ -165,10 +161,4 @@ function uniqueId(base: string, existing: string[]): string {
   let n = 2;
   while (existing.includes(id)) id = `${base}-${n++}`;
   return id;
-}
-
-export class HttpError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
 }

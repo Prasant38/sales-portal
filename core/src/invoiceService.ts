@@ -1,6 +1,7 @@
 ﻿import { closingBalances, normaliseInvoice, partyKey, partyNames, productTotals, recomputeBalances, round2, lineAmount } from './calc';
-import { listYears, readYear, writeYear, yearFileExists } from './excelStore';
-import { HttpError, ProductStore } from './productStore';
+import { HttpError } from './errors';
+import { ExcelStore } from './excelStore';
+import { ProductStore } from './productStore';
 import { Invoice, InvoiceRecord, MONTHS, Product, SINGLE_VARIANT_KEY } from './types';
 
 /** Serialises all workbook mutations so concurrent requests never clobber each other. */
@@ -16,15 +17,15 @@ class Mutex {
 export class InvoiceService {
   private mutex = new Mutex();
 
-  constructor(private products: ProductStore) {}
+  constructor(private products: ProductStore, private excel: ExcelStore) {}
 
   /** Makes sure the workbook for the given year exists (creates an empty 12-sheet file otherwise). */
   async ensureYear(year: number): Promise<boolean> {
-    if (await yearFileExists(year)) return false;
+    if (await this.excel.yearExists(year)) return false;
     const products = await this.products.list();
     await this.mutex.run(async () => {
-      if (await yearFileExists(year)) return;
-      await writeYear(year, [], products);
+      if (await this.excel.yearExists(year)) return;
+      await this.excel.writeYear(year, [], products);
     });
     return true;
   }
@@ -32,12 +33,12 @@ export class InvoiceService {
   async years(): Promise<number[]> {
     const current = new Date().getFullYear();
     await this.ensureYear(current);
-    return listYears();
+    return this.excel.listYears();
   }
 
   async list(year: number, month?: number): Promise<InvoiceRecord[]> {
     const products = await this.products.list();
-    const all = await readYear(year, products);
+    const all = await this.excel.readYear(year, products);
     const sorted = recomputeBalances(all, (await this.opening(year, products)).balances);
     return month ? sorted.filter(i => i.month === month) : sorted;
   }
@@ -54,13 +55,13 @@ export class InvoiceService {
     const inv = this.validate(normaliseInvoice(input, products));
     const { year, month } = splitDate(inv.date);
     return this.mutex.run(async () => {
-      const all = await readYear(year, products);
+      const all = await this.excel.readYear(year, products);
       if (all.some(i => i.invoiceNumber === inv.invoiceNumber)) {
         throw new HttpError(409, `Invoice ${inv.invoiceNumber} already exists in ${year}`);
       }
       all.push({ ...inv, year, month });
       const sorted = recomputeBalances(all, (await this.opening(year, products)).balances);
-      await writeYear(year, sorted, products);
+      await this.excel.writeYear(year, sorted, products);
       await this.propagateToLaterYears(year, products);
       return sorted.find(i => i.invoiceNumber === inv.invoiceNumber)!;
     });
@@ -71,7 +72,7 @@ export class InvoiceService {
     const inv = this.validate(normaliseInvoice(input, products));
     const target = splitDate(inv.date);
     return this.mutex.run(async () => {
-      const all = await readYear(year, products);
+      const all = await this.excel.readYear(year, products);
       const idx = all.findIndex(i => i.invoiceNumber === invoiceNumber);
       if (idx < 0) throw new HttpError(404, `Invoice ${invoiceNumber} not found in ${year}`);
       if (inv.invoiceNumber !== invoiceNumber && all.some(i => i.invoiceNumber === inv.invoiceNumber)) {
@@ -80,19 +81,19 @@ export class InvoiceService {
       all.splice(idx, 1);
       if (target.year === year) {
         all.push({ ...inv, year, month: target.month });
-        await writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
+        await this.excel.writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
       } else {
         // Date moved to another year: remove from this workbook and add to the other one
-        await writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
-        const other = await readYear(target.year, products);
+        await this.excel.writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
+        const other = await this.excel.readYear(target.year, products);
         if (other.some(i => i.invoiceNumber === inv.invoiceNumber)) {
           throw new HttpError(409, `Invoice ${inv.invoiceNumber} already exists in ${target.year}`);
         }
         other.push({ ...inv, year: target.year, month: target.month });
-        await writeYear(target.year, recomputeBalances(other, (await this.opening(target.year, products)).balances), products);
+        await this.excel.writeYear(target.year, recomputeBalances(other, (await this.opening(target.year, products)).balances), products);
       }
       await this.propagateToLaterYears(Math.min(year, target.year), products);
-      const saved = await readYear(target.year, products);
+      const saved = await this.excel.readYear(target.year, products);
       return recomputeBalances(saved, (await this.opening(target.year, products)).balances).find(i => i.invoiceNumber === inv.invoiceNumber)!;
     });
   }
@@ -100,11 +101,11 @@ export class InvoiceService {
   async remove(year: number, invoiceNumber: string): Promise<void> {
     const products = await this.products.list();
     await this.mutex.run(async () => {
-      const all = await readYear(year, products);
+      const all = await this.excel.readYear(year, products);
       const idx = all.findIndex(i => i.invoiceNumber === invoiceNumber);
       if (idx < 0) throw new HttpError(404, `Invoice ${invoiceNumber} not found in ${year}`);
       all.splice(idx, 1);
-      await writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
+      await this.excel.writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
       await this.propagateToLaterYears(year, products);
     });
   }
@@ -113,9 +114,9 @@ export class InvoiceService {
   async rewriteAll(): Promise<void> {
     const products = await this.products.list();
     await this.mutex.run(async () => {
-      for (const year of await listYears()) {
-        const all = await readYear(year, products);
-        await writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
+      for (const year of await this.excel.listYears()) {
+        const all = await this.excel.readYear(year, products);
+        await this.excel.writeYear(year, recomputeBalances(all, (await this.opening(year, products)).balances), products);
       }
     });
   }
@@ -123,8 +124,8 @@ export class InvoiceService {
   /** Returns true when any workbook has quantities recorded for the product (or variant). */
   async productHasData(productId: string, variantId?: string): Promise<boolean> {
     const products = await this.products.list();
-    for (const year of await listYears()) {
-      const all = await readYear(year, products);
+    for (const year of await this.excel.listYears()) {
+      const all = await this.excel.readYear(year, products);
       for (const inv of all) {
         const lines = inv.items[productId];
         if (!lines) continue;
@@ -237,12 +238,12 @@ export class InvoiceService {
 
   /** Closing balances (and display names) carried over from earlier years' workbooks. */
   private async opening(year: number, products: Product[]): Promise<Opening> {
-    const years = (await listYears()).filter(y => y < year).sort((a, b) => b - a);
+    const years = (await this.excel.listYears()).filter(y => y < year).sort((a, b) => b - a);
     if (!years.length) return { balances: {}, names: {} };
     // Recurse so that balances chain across several years
     const prev = years[0];
     const prevOpening = await this.opening(prev, products);
-    const sorted = recomputeBalances(await readYear(prev, products), prevOpening.balances);
+    const sorted = recomputeBalances(await this.excel.readYear(prev, products), prevOpening.balances);
     return {
       balances: { ...prevOpening.balances, ...closingBalances(sorted) },
       names: { ...prevOpening.names, ...partyNames(sorted) }
@@ -251,11 +252,11 @@ export class InvoiceService {
 
   /** After a change in `year`, later years' opening balances may have changed; rewrite them. */
   private async propagateToLaterYears(year: number, products: Product[]): Promise<void> {
-    const later = (await listYears()).filter(y => y > year).sort((a, b) => a - b);
+    const later = (await this.excel.listYears()).filter(y => y > year).sort((a, b) => a - b);
     for (const y of later) {
-      const all = await readYear(y, products);
+      const all = await this.excel.readYear(y, products);
       if (!all.length) continue;
-      await writeYear(y, recomputeBalances(all, (await this.opening(y, products)).balances), products);
+      await this.excel.writeYear(y, recomputeBalances(all, (await this.opening(y, products)).balances), products);
     }
   }
 
@@ -278,4 +279,5 @@ interface Opening {
   balances: Record<string, number>;
   names: Record<string, string>;
 }
+
 

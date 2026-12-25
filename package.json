@@ -2,14 +2,17 @@
   "name": "portal",
   "version": "1.0.0",
   "private": true,
-  "description": "Angular + Express sales portal that stores invoices in yearly Excel workbooks",
+  "description": "Angular + Hono sales portal that stores invoices in yearly Excel workbooks (Node or Cloudflare)",
   "scripts": {
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
-    "dev": "concurrently -n api,web -c blue,green \"npm --prefix server run dev\" \"npm --prefix client start\"",
-    "build": "npm run build:server && npm run build:client",
-    "build:server": "npm --prefix server ci && npm --prefix server run build",
-    "build:client": "npm --prefix client ci && npm --prefix client run build",
-    "start": "npm --prefix server start"
+    "install:all": "npm install && npm --prefix core install && npm --prefix server install && npm --prefix worker install && npm --prefix client install",
+    "dev": "npm run build:core && concurrently -n core,api,web -c magenta,blue,green \"npm --prefix core run watch\" \"npm --prefix server run dev\" \"npm --prefix client start\"",
+    "build": "npm run build:core && npm run build:server && npm run build:client",
+    "build:core": "npm --prefix core run build",
+    "build:server": "npm --prefix server run build",
+    "build:client": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "cf:dev": "npm run build:core && npm run build:client && npm --prefix worker run dev",
+    "cf:deploy": "npm run build:core && npm run build:client && npm --prefix worker run deploy"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

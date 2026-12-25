@@ -1,0 +1,20 @@
+{
+  "name": "portal-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Worker host for the sales portal: API + static client, Excel workbooks in R2",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@portal/core": "file:../core",
+    "hono": "^4.13.28"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251001.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.40.0"
+  }
+}

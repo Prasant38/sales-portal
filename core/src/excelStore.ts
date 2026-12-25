@@ -1,9 +1,7 @@
 import ExcelJS from 'exceljs';
-import fs from 'fs/promises';
-import path from 'path';
-import { DATA_DIR, yearFile } from './config';
 import { computedDebit, lineAmount, productTotals, round2 } from './calc';
-import { HttpError } from './productStore';
+import { HttpError } from './errors';
+import { Storage } from './storage';
 import { Invoice, InvoiceRecord, LineItem, MONTHS, Product, SINGLE_VARIANT_KEY } from './types';
 
 const SIMPLE_BEFORE = ['Invoice Number', 'Date', 'Party Name'] as const;
@@ -50,41 +48,71 @@ function columnKey(c: ColumnSpec): string {
   return `total:${c.productId}:${c.part}`;
 }
 
-export async function yearFileExists(year: number): Promise<boolean> {
-  try {
-    await fs.access(yearFile(year));
-    return true;
-  } catch {
-    return false;
+export function yearKey(year: number): string {
+  return `${year}Data.xlsx`;
+}
+
+/** Reads and writes the yearly workbooks through a Storage backend (filesystem, R2, ...). */
+export class ExcelStore {
+  constructor(private storage: Storage) {}
+
+  async yearExists(year: number): Promise<boolean> {
+    return (await this.listYears()).includes(year);
+  }
+
+  async listYears(): Promise<number[]> {
+    const keys = await this.storage.list();
+    return keys
+      .map(f => /^(\d{4})Data\.xlsx$/i.exec(f))
+      .filter((m): m is RegExpExecArray => !!m)
+      .map(m => Number(m[1]))
+      .sort((a, b) => a - b);
+  }
+
+  /** Raw workbook bytes (for download), or null when the year has no file yet. */
+  getYearFile(year: number): Promise<Uint8Array | null> {
+    return this.storage.get(yearKey(year));
+  }
+
+  /** Reads every invoice from a year workbook. Returns [] when the file does not exist. */
+  async readYear(year: number, products: Product[]): Promise<InvoiceRecord[]> {
+    const bytes = await this.storage.get(yearKey(year));
+    if (!bytes) return [];
+    const wb = new ExcelJS.Workbook();
+    try {
+      await wb.xlsx.load(toArrayBuffer(bytes));
+    } catch (err) {
+      throw new HttpError(500, `Unable to read ${yearKey(year)}: ${(err as Error).message}`);
+    }
+    const records: InvoiceRecord[] = [];
+    MONTHS.forEach((monthName, idx) => {
+      const ws = wb.getWorksheet(monthName);
+      if (!ws) return;
+      records.push(...parseSheet(ws, products, year, idx + 1));
+    });
+    return records;
+  }
+
+  /** Rewrites the whole workbook for a year from the given invoices using the current product layout. */
+  async writeYear(year: number, invoices: InvoiceRecord[], products: Product[]): Promise<void> {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Portal';
+    wb.modified = new Date();
+    const layout = buildLayout(products);
+    MONTHS.forEach((monthName, idx) => {
+      const ws = wb.addWorksheet(monthName, { views: [{ state: 'frozen', xSplit: 3, ySplit: HEADER_ROWS }] });
+      writeHeader(ws, layout, products);
+      const rows = invoices.filter(i => i.month === idx + 1);
+      rows.forEach(inv => writeInvoiceRow(ws, layout, products, inv));
+      writeTotalsRow(ws, layout, rows.length);
+    });
+    const buffer = await wb.xlsx.writeBuffer();
+    await this.storage.put(yearKey(year), new Uint8Array(buffer as ArrayBuffer));
   }
 }
 
-export async function listYears(): Promise<number[]> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const files = await fs.readdir(DATA_DIR);
-  return files
-    .map(f => /^(\d{4})Data\.xlsx$/i.exec(f))
-    .filter((m): m is RegExpExecArray => !!m)
-    .map(m => Number(m[1]))
-    .sort((a, b) => a - b);
-}
-
-/** Reads every invoice from a year workbook. Returns [] when the file does not exist. */
-export async function readYear(year: number, products: Product[]): Promise<InvoiceRecord[]> {
-  if (!(await yearFileExists(year))) return [];
-  const wb = new ExcelJS.Workbook();
-  try {
-    await wb.xlsx.readFile(yearFile(year));
-  } catch (err) {
-    throw new HttpError(500, `Unable to read ${path.basename(yearFile(year))}: ${(err as Error).message}`);
-  }
-  const records: InvoiceRecord[] = [];
-  MONTHS.forEach((monthName, idx) => {
-    const ws = wb.getWorksheet(monthName);
-    if (!ws) return;
-    records.push(...parseSheet(ws, products, year, idx + 1));
-  });
-  return records;
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 function parseSheet(ws: ExcelJS.Worksheet, products: Product[], year: number, month: number): InvoiceRecord[] {
@@ -158,36 +186,6 @@ function parseSheet(ws: ExcelJS.Worksheet, products: Product[], year: number, mo
     records.push(inv);
   }
   return records;
-}
-
-/** Rewrites the whole workbook for a year from the given invoices using the current product layout. */
-export async function writeYear(year: number, invoices: InvoiceRecord[], products: Product[]): Promise<void> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Portal';
-  wb.modified = new Date();
-  const layout = buildLayout(products);
-  MONTHS.forEach((monthName, idx) => {
-    const ws = wb.addWorksheet(monthName, { views: [{ state: 'frozen', xSplit: 3, ySplit: HEADER_ROWS }] });
-    writeHeader(ws, layout, products);
-    const rows = invoices.filter(i => i.month === idx + 1);
-    rows.forEach(inv => writeInvoiceRow(ws, layout, products, inv));
-    writeTotalsRow(ws, layout, rows.length);
-  });
-
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const target = yearFile(year);
-  const tmp = `${target}.tmp`;
-  try {
-    await wb.xlsx.writeFile(tmp);
-    await fs.rename(tmp, target);
-  } catch (err) {
-    await fs.rm(tmp, { force: true }).catch(() => undefined);
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'EBUSY' || code === 'EPERM' || code === 'EACCES') {
-      throw new HttpError(423, `${path.basename(target)} is open in another program. Close it and try again.`);
-    }
-    throw err;
-  }
 }
 
 function writeHeader(ws: ExcelJS.Worksheet, layout: Layout, products: Product[]): void {
