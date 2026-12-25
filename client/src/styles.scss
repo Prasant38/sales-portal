@@ -1,0 +1,42 @@
+﻿@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+      tertiary: mat.$orange-palette,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+html, body { height: 100%; margin: 0; }
+body { font-family: Roboto, "Helvetica Neue", sans-serif; background: var(--mat-sys-surface-container-low); color: var(--mat-sys-on-surface); }
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  h1 { margin: 0; font-size: 24px; font-weight: 500; }
+  .spacer { flex: 1; }
+}
+
+.card {
+  background: var(--mat-sys-surface);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.muted { color: var(--mat-sys-on-surface-variant); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.pos { color: #2e7d32; }
+.neg { color: #c62828; }
+
+.snack-error { --mdc-snackbar-container-color: #b00020; --mdc-snackbar-supporting-text-color: #fff; --mat-snack-bar-button-color: #fff; }
+
+.mat-mdc-dialog-surface { border-radius: 14px !important; }

@@ -1,0 +1,43 @@
+<h2 mat-dialog-title>{{ title }}</h2>
+<mat-dialog-content>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ data.mode === 'product' || data.mode === 'rename-product' ? 'Product name' : 'Variant name' }}</mat-label>
+      <input matInput formControlName="name" required autocomplete="off" cdkFocusInitial />
+      @if (form.controls.name.hasError('required')) { <mat-error>Required</mat-error> }
+    </mat-form-field>
+
+    @if (data.mode === 'variant' || data.mode === 'edit-variant') {
+      <mat-form-field appearance="outline">
+        <mat-label>Default price (optional)</mat-label>
+        <span matTextPrefix>₹&nbsp;</span>
+        <input matInput type="number" min="0" step="any" formControlName="defaultPrice" />
+        <mat-hint>Pre-filled in the invoice form; can be changed per invoice.</mat-hint>
+      </mat-form-field>
+    }
+
+    @if (data.mode === 'product') {
+      <p class="hint muted">Variants (e.g. 1KG, 800Gm, Loose). Leave empty for a single item like Pasta.</p>
+      <div class="variants" formArrayName="variants">
+        @for (g of variants.controls; track g; let i = $index) {
+          <div class="variant-row" [formGroupName]="i">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Variant name</mat-label>
+              <input matInput formControlName="name" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Default price</mat-label>
+              <input matInput type="number" min="0" step="any" formControlName="defaultPrice" />
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="removeVariantRow(i)"><mat-icon>close</mat-icon></button>
+          </div>
+        }
+        <div><button mat-button type="button" (click)="addVariantRow()"><mat-icon>add</mat-icon> Add variant</button></div>
+      </div>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button (click)="save()">Save</button>
+</mat-dialog-actions>

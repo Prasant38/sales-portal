@@ -1,0 +1,192 @@
+<div class="page-header">
+  <h1>Dashboard <span class="muted">· {{ years.selected() }}</span></h1>
+  <span class="spacer"></span>
+  <a mat-flat-button routerLink="/invoices"><mat-icon>add</mat-icon> New invoice</a>
+</div>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (data(); as d) {
+  <section class="kpis">
+    <div class="card kpi primary">
+      <div class="label">Overall turnover</div>
+      <div class="value">{{ d.kpis.turnover | inr }}</div>
+      <div class="sub">{{ d.kpis.invoices }} invoices · avg {{ d.kpis.averageInvoice | inr }}</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Collected</div>
+      <div class="value pos">{{ d.kpis.collected | inr }}</div>
+      <div class="sub">{{ d.kpis.collectionRate }}% of sales</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Outstanding balance</div>
+      <div class="value" [class.neg]="d.kpis.outstanding > 0">{{ d.kpis.outstanding | inr }}</div>
+      <div class="sub">{{ d.outstandingParties.length }} parties pending</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Discounts given</div>
+      <div class="value">{{ d.kpis.discount | inr }}</div>
+      <div class="sub">{{ d.kpis.turnover ? (d.kpis.discount / d.kpis.turnover * 100 | number:'1.0-1') : 0 }}% of sales</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Avg. monthly turnover</div>
+      <div class="value">{{ d.kpis.averageMonthlyTurnover | inr }}</div>
+      <div class="sub">{{ d.kpis.totalQuantity | number:'1.0-2' }} units sold</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">{{ d.kpis.currentMonth.name }}</div>
+      <div class="value">{{ d.kpis.currentMonth.turnover | inr }}</div>
+      <div class="sub">
+        {{ d.kpis.currentMonth.invoices }} invoices
+        @if (d.kpis.momGrowth !== null) {
+          · <span [class.pos]="d.kpis.momGrowth >= 0" [class.neg]="d.kpis.momGrowth < 0">{{ d.kpis.momGrowth >= 0 ? '▲' : '▼' }} {{ d.kpis.momGrowth | number:'1.0-1' }}% MoM</span>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card chart wide">
+      <h3>Month-wise sales vs collections</h3>
+      <div class="chart-box">
+        @if (monthlyChart(); as c) { <canvas baseChart [data]="c" type="bar" [options]="currencyOptions"></canvas> }
+      </div>
+    </div>
+
+    <div class="card chart">
+      <h3>Product-wise share of turnover</h3>
+      <div class="chart-box">
+        @if (productShare(); as c) {
+          @if (c.labels?.length) { <canvas baseChart [data]="c" type="doughnut" [options]="doughnutOptions"></canvas> }
+          @else { <p class="empty muted">No sales recorded yet.</p> }
+        }
+      </div>
+    </div>
+
+    <div class="card chart wide">
+      <h3>Product trend by month</h3>
+      <div class="chart-box">
+        @if (productTrend(); as c) { <canvas baseChart [data]="c" type="line" [options]="currencyOptions"></canvas> }
+      </div>
+    </div>
+
+    <div class="card chart">
+      <h3>Product summary</h3>
+      <table mat-table [dataSource]="d.products" class="dense">
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Product</th>
+          <td mat-cell *matCellDef="let p">{{ p.name }}</td>
+        </ng-container>
+        <ng-container matColumnDef="quantity">
+          <th mat-header-cell *matHeaderCellDef class="num">Qty</th>
+          <td mat-cell *matCellDef="let p" class="num">{{ p.quantity | number:'1.0-2' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="amount">
+          <th mat-header-cell *matHeaderCellDef class="num">Amount</th>
+          <td mat-cell *matCellDef="let p" class="num">{{ p.amount | inr }}</td>
+        </ng-container>
+        <ng-container matColumnDef="share">
+          <th mat-header-cell *matHeaderCellDef class="num">Share</th>
+          <td mat-cell *matCellDef="let p" class="num">{{ share(p.amount) | number:'1.0-1' }}%</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="productColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: productColumns"></tr>
+      </table>
+    </div>
+
+    <div class="card chart wide">
+      <h3>Variant-wise sales (amount &amp; quantity)</h3>
+      <div class="chart-box">
+        @if (variantChart(); as c) {
+          @if (c.labels?.length) { <canvas baseChart [data]="c" type="bar" [options]="variantOptions"></canvas> }
+          @else { <p class="empty muted">No sales recorded yet.</p> }
+        }
+      </div>
+    </div>
+
+    <div class="card chart">
+      <h3>Invoices per month</h3>
+      <div class="chart-box">
+        @if (invoicesChart(); as c) { <canvas baseChart [data]="c" type="bar" [options]="countOptions"></canvas> }
+      </div>
+    </div>
+
+    <div class="card chart wide">
+      <h3>Top parties by sales</h3>
+      <div class="chart-box tall">
+        @if (partiesChart(); as c) { <canvas baseChart [data]="c" type="bar" [options]="horizontalOptions"></canvas> }
+        @else { <p class="empty muted">No parties yet.</p> }
+      </div>
+    </div>
+
+    <div class="card chart">
+      <h3>Outstanding balances</h3>
+      @if (d.outstandingParties.length) {
+        <table mat-table [dataSource]="d.outstandingParties" class="dense">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Party</th>
+            <td mat-cell *matCellDef="let p">{{ p.name }}</td>
+          </ng-container>
+          <ng-container matColumnDef="invoices">
+            <th mat-header-cell *matHeaderCellDef class="num">#</th>
+            <td mat-cell *matCellDef="let p" class="num">{{ p.invoices }}</td>
+          </ng-container>
+          <ng-container matColumnDef="turnover">
+            <th mat-header-cell *matHeaderCellDef class="num">Sales</th>
+            <td mat-cell *matCellDef="let p" class="num">{{ p.turnover | inr }}</td>
+          </ng-container>
+          <ng-container matColumnDef="collected">
+            <th mat-header-cell *matHeaderCellDef class="num">Collected</th>
+            <td mat-cell *matCellDef="let p" class="num">{{ p.collected | inr }}</td>
+          </ng-container>
+          <ng-container matColumnDef="balance">
+            <th mat-header-cell *matHeaderCellDef class="num">Balance</th>
+            <td mat-cell *matCellDef="let p" class="num neg"><b>{{ p.balance | inr }}</b></td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="outstandingColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: outstandingColumns"></tr>
+        </table>
+      } @else {
+        <p class="empty muted">Nothing outstanding 🎉</p>
+      }
+    </div>
+
+    <div class="card chart full">
+      <h3>Recent invoices</h3>
+      @if (d.recent.length) {
+        <table mat-table [dataSource]="d.recent" class="dense">
+          <ng-container matColumnDef="invoiceNumber">
+            <th mat-header-cell *matHeaderCellDef>Invoice #</th>
+            <td mat-cell *matCellDef="let i">{{ i.invoiceNumber }}</td>
+          </ng-container>
+          <ng-container matColumnDef="date">
+            <th mat-header-cell *matHeaderCellDef>Date</th>
+            <td mat-cell *matCellDef="let i">{{ i.date }}</td>
+          </ng-container>
+          <ng-container matColumnDef="partyName">
+            <th mat-header-cell *matHeaderCellDef>Party</th>
+            <td mat-cell *matCellDef="let i">{{ i.partyName }}</td>
+          </ng-container>
+          <ng-container matColumnDef="debitAmount">
+            <th mat-header-cell *matHeaderCellDef class="num">Debit</th>
+            <td mat-cell *matCellDef="let i" class="num">{{ i.debitAmount | inr }}</td>
+          </ng-container>
+          <ng-container matColumnDef="credit">
+            <th mat-header-cell *matHeaderCellDef class="num">Credit</th>
+            <td mat-cell *matCellDef="let i" class="num">{{ i.credit | inr }}</td>
+          </ng-container>
+          <ng-container matColumnDef="balance">
+            <th mat-header-cell *matHeaderCellDef class="num">Balance</th>
+            <td mat-cell *matCellDef="let i" class="num" [class.neg]="i.balance > 0">{{ i.balance | inr }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="recentColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: recentColumns"></tr>
+        </table>
+      } @else {
+        <p class="empty muted">No invoices for {{ d.year }} yet. <a routerLink="/invoices">Add the first one</a>.</p>
+      }
+    </div>
+  </section>
+}

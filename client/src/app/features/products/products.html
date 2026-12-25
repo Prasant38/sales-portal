@@ -1,0 +1,47 @@
+<div class="page-header">
+  <h1>Products</h1>
+  <span class="spacer"></span>
+  <button mat-flat-button (click)="addProduct()" [disabled]="busy()"><mat-icon>add</mat-icon> New product</button>
+</div>
+
+<p class="muted intro">
+  Products define the columns of every month sheet in the Excel workbooks. A product can be a single item (Quantity / Price) or be
+  split into variants such as 1KG / 800Gm / Loose, in which case a Total (Quantity / Amount) column pair is added automatically.
+  Changes are applied to all existing yearly workbooks immediately.
+</p>
+
+@if (loading() || busy()) { <mat-progress-bar mode="indeterminate" /> }
+
+<div class="grid">
+  @for (p of products(); track p.id) {
+    <div class="card product">
+      <div class="title">
+        <mat-icon>inventory_2</mat-icon>
+        <h3>{{ p.name }}</h3>
+        <span class="spacer"></span>
+        <button mat-icon-button matTooltip="Rename" (click)="renameProduct(p)"><mat-icon>edit</mat-icon></button>
+        <button mat-icon-button matTooltip="Delete product" (click)="deleteProduct(p)"><mat-icon>delete</mat-icon></button>
+      </div>
+
+      @if (p.variants.length) {
+        <div class="variants">
+          @for (v of p.variants; track v.id) {
+            <div class="variant">
+              <span class="name">{{ v.name }}</span>
+              <span class="price muted">{{ v.defaultPrice != null ? (v.defaultPrice | inr) + ' default' : 'no default price' }}</span>
+              <button mat-icon-button class="small" matTooltip="Edit variant" (click)="editVariant(p, v.id)"><mat-icon>edit</mat-icon></button>
+              <button mat-icon-button class="small" matTooltip="Delete variant" (click)="deleteVariant(p, v.id)"><mat-icon>close</mat-icon></button>
+            </div>
+          }
+          <div class="variant total muted"><span class="name">Total</span><span>Quantity · Amount (auto)</span></div>
+        </div>
+      } @else {
+        <p class="muted single">Single item — one Quantity / Price column pair.</p>
+      }
+
+      <div class="footer">
+        <button mat-stroked-button (click)="addVariant(p)"><mat-icon>add</mat-icon> {{ p.variants.length ? 'Add variant' : 'Split into variants' }}</button>
+      </div>
+    </div>
+  }
+</div>

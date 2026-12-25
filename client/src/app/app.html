@@ -1,0 +1,38 @@
+@if (auth.isLoggedIn()) {
+  <mat-toolbar class="shell-toolbar">
+    <mat-icon class="brand-icon">receipt_long</mat-icon>
+    <span class="brand">Sales Portal</span>
+
+    <nav class="nav">
+      <a mat-button routerLink="/dashboard" routerLinkActive="active"><mat-icon>dashboard</mat-icon> Dashboard</a>
+      <a mat-button routerLink="/invoices" routerLinkActive="active"><mat-icon>description</mat-icon> Invoices</a>
+      <a mat-button routerLink="/products" routerLinkActive="active"><mat-icon>inventory_2</mat-icon> Products</a>
+    </nav>
+
+    <span class="spacer"></span>
+
+    <mat-form-field appearance="outline" class="year-field" subscriptSizing="dynamic">
+      <mat-label>Year</mat-label>
+      <mat-select [value]="years.selected()" (valueChange)="years.select($event)">
+        @for (y of years.years(); track y) {
+          <mat-option [value]="y">{{ y }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <button mat-button class="user-btn" [matMenuTriggerFor]="userMenu" aria-label="Account menu">
+      <mat-icon>account_circle</mat-icon> {{ auth.user()?.username }} <mat-icon>arrow_drop_down</mat-icon>
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <button mat-menu-item (click)="changePassword()"><mat-icon>key</mat-icon> Change password</button>
+      <mat-divider />
+      <button mat-menu-item (click)="logout()"><mat-icon>logout</mat-icon> Logout</button>
+    </mat-menu>
+  </mat-toolbar>
+
+  <main class="shell-content">
+    <router-outlet />
+  </main>
+} @else {
+  <router-outlet />
+}

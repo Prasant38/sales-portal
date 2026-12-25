@@ -1,0 +1,38 @@
+.login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(135deg, #1f4e78 0%, #2e75b6 55%, #ddebf7 100%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 28px 20px;
+  border-radius: 16px;
+  background: var(--mat-sys-surface);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 16px;
+  mat-icon { font-size: 44px; width: 44px; height: 44px; color: var(--mat-sys-primary); }
+  h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; }
+  p { margin: 2px 0 0; }
+}
+
+form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.banner {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 8px;
+  mat-icon { font-size: 20px; width: 20px; height: 20px; }
+  &.error { background: #fdecea; color: #b00020; }
+  &.info { background: #e8f1fb; color: #1f4e78; }
+}
+
+.submit { margin-top: 4px; height: 44px; font-size: 15px; }
+
+.hint { font-size: 12px; text-align: center; margin: 18px 0 0; code { background: var(--mat-sys-surface-container); padding: 1px 5px; border-radius: 4px; } }

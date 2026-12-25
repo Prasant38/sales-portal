@@ -1,0 +1,49 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: var(--mat-sys-surface-container-low, #f5f7fb);
+}
+
+.shell-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  gap: 8px;
+  background: var(--mat-sys-primary, #1f4e78);
+  color: var(--mat-sys-on-primary, #fff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+
+  .brand-icon { margin-right: 4px; }
+  .brand { font-weight: 600; letter-spacing: 0.3px; margin-right: 24px; }
+  .nav {
+    display: flex;
+    gap: 4px;
+    a {
+      color: inherit;
+      mat-icon { margin-right: 4px; font-size: 20px; width: 20px; height: 20px; vertical-align: middle; }
+      &.active { background: rgba(255, 255, 255, 0.18); }
+    }
+  }
+  .spacer { flex: 1; }
+  .user-btn { color: inherit; mat-icon:first-child { margin-right: 4px; } }
+  .year-field {
+    width: 120px;
+    margin-top: 6px;
+    margin-right: 8px;
+    --mat-sys-on-surface: #fff;
+    --mat-sys-on-surface-variant: #fff;
+    --mat-sys-outline: rgba(255, 255, 255, 0.6);
+    --mat-sys-primary: #fff;
+  }
+}
+
+.shell-content {
+  padding: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 800px) {
+  .shell-toolbar .nav a span, .shell-toolbar .brand { display: none; }
+  .shell-content { padding: 12px; }
+}

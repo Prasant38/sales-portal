@@ -1,0 +1,103 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Edit invoice ' + data.invoice!.invoiceNumber : 'New invoice' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="form" (ngSubmit)="save()">
+    <div class="row head">
+      <mat-form-field appearance="outline">
+        <mat-label>Invoice Number</mat-label>
+        <input matInput formControlName="invoiceNumber" required autocomplete="off" />
+        @if (form.controls.invoiceNumber.hasError('required')) { <mat-error>Required</mat-error> }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Date</mat-label>
+        <input matInput [matDatepicker]="picker" formControlName="date" required />
+        <mat-datepicker-toggle matIconSuffix [for]="picker" />
+        <mat-datepicker #picker />
+        @if (form.controls.date.hasError('required')) { <mat-error>Required</mat-error> }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="party">
+        <mat-label>Party Name</mat-label>
+        <input matInput formControlName="partyName" [matAutocomplete]="partyAuto" required autocomplete="off" />
+        <mat-autocomplete #partyAuto="matAutocomplete">
+          @for (p of filteredParties(); track p.name) {
+            <mat-option [value]="p.name">
+              <span>{{ p.name }}</span>
+              <span class="opt-balance muted">bal {{ p.balance | inr }}</span>
+            </mat-option>
+          }
+        </mat-autocomplete>
+        @if (form.controls.partyName.hasError('required')) { <mat-error>Required</mat-error> }
+        @else if (!isEdit && partyBalance()) { <mat-hint>Current balance: {{ partyBalance() | inr }}</mat-hint> }
+      </mat-form-field>
+    </div>
+
+    <div formGroupName="items" class="products">
+      @for (p of data.products; track p.id) {
+        <fieldset [formGroupName]="p.id" class="product">
+          <legend>{{ p.name }}</legend>
+          <div class="lines">
+            @for (key of keysOf(p); track key) {
+              <div class="line" [formGroupName]="key">
+                <span class="variant">
+                  @if (key === SINGLE) { Quantity / Price } @else { {{ variantName(p, key) }} }
+                </span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="qty">
+                  <mat-label>Qty</mat-label>
+                  <input matInput type="number" min="0" step="any" formControlName="quantity" />
+                </mat-form-field>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="price">
+                  <mat-label>Price</mat-label>
+                  <span matTextPrefix>₹&nbsp;</span>
+                  <input matInput type="number" min="0" step="any" formControlName="price" />
+                </mat-form-field>
+                <span class="amount num">{{ amountOf(p.id, key) | inr }}</span>
+              </div>
+            }
+          </div>
+          <div class="product-total">
+            <span>Total qty <b>{{ productTotals()[p.id].quantity | number:'1.0-2' }}</b></span>
+            <span>Amount <b>{{ productTotals()[p.id].amount | inr }}</b></span>
+          </div>
+        </fieldset>
+      }
+    </div>
+
+    <div class="row money">
+      <mat-form-field appearance="outline">
+        <mat-label>Debit Amount</mat-label>
+        <span matTextPrefix>₹&nbsp;</span>
+        <input matInput type="number" min="0" step="any" formControlName="debitAmount" [readonly]="!form.value.debitOverride" />
+        <mat-hint>
+          <mat-checkbox [checked]="form.value.debitOverride ?? false" (change)="toggleOverride($event.checked)">Override (computed {{ computedDebit() | inr }})</mat-checkbox>
+        </mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Deposited-Credit</mat-label>
+        <span matTextPrefix>₹&nbsp;</span>
+        <input matInput type="number" min="0" step="any" formControlName="credit" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Discount</mat-label>
+        <span matTextPrefix>₹&nbsp;</span>
+        <input matInput type="number" min="0" step="any" formControlName="discount" />
+      </mat-form-field>
+
+      <div class="balance-box">
+        <div class="muted">Balance after this invoice</div>
+        <div class="balance" [class.neg]="projectedBalance() > 0" [class.pos]="projectedBalance() <= 0">{{ projectedBalance() | inr }}</div>
+        <div class="muted small">prev {{ previousBalance() | inr }} + debit − credit − discount</div>
+      </div>
+    </div>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close [disabled]="saving()">Cancel</button>
+  <button mat-flat-button (click)="save()" [disabled]="saving()">
+    <mat-icon>save</mat-icon> {{ isEdit ? 'Update' : 'Save invoice' }}
+  </button>
+</mat-dialog-actions>
