@@ -42,6 +42,25 @@ export interface InvoiceRecord extends Invoice {
   month: number;
 }
 
+export interface Party {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  secondaryPhone: string;
+  /** Balance owed before the first recorded invoice; seeds the running balance. */
+  openingBalance: number;
+}
+
+/** A party's position as of the end of a year (master parties plus names found on invoices). */
+export interface PartySummary {
+  name: string;
+  balance: number;
+  invoices: number;
+  turnover: number;
+}
+
 export const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'

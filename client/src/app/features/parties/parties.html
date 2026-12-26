@@ -1,0 +1,79 @@
+<div class="page-header">
+  <h1>Party Details <span class="muted">· balances as of {{ years.selected() }}</span></h1>
+  <span class="spacer"></span>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+    <mat-icon matPrefix>search</mat-icon>
+    <input matInput placeholder="Search name, city, phone…" (input)="applyFilter($any($event.target).value)" />
+  </mat-form-field>
+  <button mat-flat-button (click)="add()"><mat-icon>person_add</mat-icon> New party</button>
+</div>
+
+@if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+
+<div class="card table-card">
+  <div class="summary">
+    <span><b>{{ totals().count }}</b> parties</span>
+    <span>Opening balance <b>{{ totals().opening | inr }}</b></span>
+    <span>Current balance <b [class.neg]="totals().balance > 0">{{ totals().balance | inr }}</b></span>
+  </div>
+
+  <div class="table-wrap">
+    <table mat-table [dataSource]="dataSource" matSort matSortActive="name" matSortDirection="asc">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Party Name</th>
+        <td mat-cell *matCellDef="let p"><b>{{ p.name }}</b></td>
+      </ng-container>
+      <ng-container matColumnDef="address">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>Address</th>
+        <td mat-cell *matCellDef="let p" class="wrap">{{ p.address || '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="city">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>City</th>
+        <td mat-cell *matCellDef="let p">{{ p.city || '—' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="phone">
+        <th mat-header-cell *matHeaderCellDef>Phone</th>
+        <td mat-cell *matCellDef="let p">@if (p.phone) { <a [href]="'tel:' + p.phone">{{ p.phone }}</a> } @else { — }</td>
+      </ng-container>
+      <ng-container matColumnDef="secondaryPhone">
+        <th mat-header-cell *matHeaderCellDef>Secondary</th>
+        <td mat-cell *matCellDef="let p">@if (p.secondaryPhone) { <a [href]="'tel:' + p.secondaryPhone">{{ p.secondaryPhone }}</a> } @else { — }</td>
+      </ng-container>
+      <ng-container matColumnDef="openingBalance">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Opening Bal.</th>
+        <td mat-cell *matCellDef="let p" class="num">{{ p.openingBalance | inr }}</td>
+      </ng-container>
+      <ng-container matColumnDef="invoices">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Invoices</th>
+        <td mat-cell *matCellDef="let p" class="num">{{ p.invoices }}</td>
+      </ng-container>
+      <ng-container matColumnDef="turnover">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Sales</th>
+        <td mat-cell *matCellDef="let p" class="num">{{ p.turnover | inr }}</td>
+      </ng-container>
+      <ng-container matColumnDef="balance">
+        <th mat-header-cell *matHeaderCellDef mat-sort-header class="num">Balance</th>
+        <td mat-cell *matCellDef="let p" class="num" [class.neg]="p.balance > 0"><b>{{ p.balance | inr }}</b></td>
+      </ng-container>
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let p" class="actions">
+          <button mat-icon-button (click)="edit(p)" matTooltip="Edit"><mat-icon>edit</mat-icon></button>
+          <button mat-icon-button (click)="remove(p)" matTooltip="Delete"><mat-icon>delete</mat-icon></button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      <tr class="mat-row" *matNoDataRow>
+        <td class="mat-cell empty" [attr.colspan]="columns.length">
+          @if (!loading()) {
+            @if (dataSource.filter) { No parties match "{{ dataSource.filter }}". }
+            @else { No parties yet. <button mat-button (click)="add()">Add the first party</button> }
+          }
+        </td>
+      </tr>
+    </table>
+  </div>
+  <mat-paginator [pageSizeOptions]="[10, 25, 50, 100]" [pageSize]="25" showFirstLastButtons />
+</div>

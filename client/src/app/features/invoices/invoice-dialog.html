@@ -19,16 +19,22 @@
 
       <mat-form-field appearance="outline" class="party">
         <mat-label>Party Name</mat-label>
-        <input matInput formControlName="partyName" [matAutocomplete]="partyAuto" required autocomplete="off" />
-        <mat-autocomplete #partyAuto="matAutocomplete">
+        <input matInput formControlName="partyName" [matAutocomplete]="partyAuto" required autocomplete="off" placeholder="Select or type a party" />
+        <mat-icon matSuffix class="muted">arrow_drop_down</mat-icon>
+        <mat-autocomplete #partyAuto="matAutocomplete" class="party-panel">
           @for (p of filteredParties(); track p.name) {
             <mat-option [value]="p.name">
-              <span>{{ p.name }}</span>
+              <span class="opt-name">{{ p.name }}</span>
+              @if (p.city) { <span class="opt-city muted">{{ p.city }}</span> }
               <span class="opt-balance muted">bal {{ p.balance | inr }}</span>
             </mat-option>
           }
+          @if (!filteredParties().length) {
+            <mat-option disabled>No matching party — it will be added to Party Details on save</mat-option>
+          }
         </mat-autocomplete>
         @if (form.controls.partyName.hasError('required')) { <mat-error>Required</mat-error> }
+        @else if (!isKnownParty()) { <mat-hint>New party — will be added to Party Details</mat-hint> }
         @else if (!isEdit && partyBalance()) { <mat-hint>Current balance: {{ partyBalance() | inr }}</mat-hint> }
       </mat-form-field>
     </div>

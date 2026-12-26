@@ -1,9 +1,10 @@
-import { Hono } from 'hono';
+﻿import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { AuthService, AuthUser } from './auth';
 import { HttpError } from './errors';
 import { ExcelStore, yearKey } from './excelStore';
 import { InvoiceService } from './invoiceService';
+import { PartyStore } from './partyStore';
 import { ProductStore } from './productStore';
 import { Storage } from './storage';
 
@@ -19,6 +20,7 @@ export interface AppServices {
   auth: AuthService;
   products: ProductStore;
   excel: ExcelStore;
+  parties: PartyStore;
   invoices: InvoiceService;
 }
 
@@ -28,14 +30,15 @@ export function createServices(options: AppOptions): AppServices {
   const auth = new AuthService(options.storage, options.authSecret);
   const products = new ProductStore(options.storage);
   const excel = new ExcelStore(options.storage);
-  const invoices = new InvoiceService(products, excel);
-  return { auth, products, excel, invoices };
+  const parties = new PartyStore(options.storage);
+  const invoices = new InvoiceService(products, excel, parties);
+  return { auth, products, excel, parties, invoices };
 }
 
 /** Builds the API (all routes under /api). Runtime-specific code (static files, listening) lives in the hosts. */
 export function createApp(options: AppOptions): { app: Hono<Env>; services: AppServices } {
   const services = createServices(options);
-  const { auth, products, invoices, excel } = services;
+  const { auth, products, invoices, excel, parties } = services;
   const app = new Hono<Env>();
 
   app.use('/api/*', cors(options.corsOrigins?.length ? { origin: options.corsOrigins } : {}));
@@ -162,7 +165,27 @@ export function createApp(options: AppOptions): { app: Hono<Env>; services: AppS
     return c.body(null, 204);
   });
 
-  app.get('/api/parties', async c => c.json(await invoices.parties(parseYear(c.req.query('year') ?? new Date().getFullYear()))));
+  // ---- Parties ------------------------------------------------------------
+  app.get('/api/parties', async c => c.json(await parties.list()));
+  app.get('/api/parties/summary', async c => c.json(await invoices.parties(parseYear(c.req.query('year') ?? new Date().getFullYear()))));
+  app.post('/api/parties', async c => {
+    const party = await parties.create(await body(c.req.raw));
+    // Opening balances seed the running balance, so the workbooks' Balance column must be refreshed
+    if (party.openingBalance) await invoices.rewriteAll();
+    return c.json(party, 201);
+  });
+  app.put('/api/parties/:id', async c => {
+    const before = await parties.get(c.req.param('id'));
+    const party = await parties.update(before.id, await body(c.req.raw));
+    if (party.openingBalance !== before.openingBalance || party.name !== before.name) await invoices.rewriteAll();
+    return c.json(party);
+  });
+  app.delete('/api/parties/:id', async c => {
+    const before = await parties.get(c.req.param('id'));
+    await parties.remove(before.id);
+    if (before.openingBalance) await invoices.rewriteAll();
+    return c.body(null, 204);
+  });
 
   app.get('/api/dashboard', async c => c.json(await invoices.dashboard(parseYear(c.req.query('year') ?? new Date().getFullYear()))));
 
@@ -199,3 +222,4 @@ export function parseYear(v: unknown): number {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new HttpError(400, 'Invalid year');
   return year;
 }
+

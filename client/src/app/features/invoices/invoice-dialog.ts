@@ -13,11 +13,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ApiService } from '../../core/api.service';
 import { InrPipe } from '../../core/inr.pipe';
-import { Invoice, InvoiceRecord, PartySummary, Product, SINGLE_VARIANT_KEY, lineAmount } from '../../core/models';
+import { Invoice, InvoiceRecord, Party, PartySummary, Product, SINGLE_VARIANT_KEY, lineAmount } from '../../core/models';
 
 export interface InvoiceDialogData {
   products: Product[];
+  /** Balances as of the selected year (master parties + names found on invoices) */
   parties: PartySummary[];
+  /** Party master records (name, city, opening balance, ...) */
+  partyMaster: Party[];
   year: number;
   invoice?: InvoiceRecord;
 }
@@ -100,10 +103,28 @@ export class InvoiceDialog {
     return product.variants.find(v => v.id === key)?.name ?? key;
   }
 
+  /** Master parties (with this year's balance) matching what has been typed; all of them when empty. */
   protected readonly filteredParties = computed(() => {
     const q = String((this.value() as any).partyName ?? '').trim().toLowerCase();
-    return this.data.parties.filter(p => !q || p.name.toLowerCase().includes(q)).slice(0, 8);
+    return this.partyOptions
+      .filter(p => !q || p.name.toLowerCase().includes(q) || p.city.toLowerCase().includes(q))
+      .slice(0, 50);
   });
+
+  protected readonly isKnownParty = computed(() => {
+    const name = String((this.value() as any).partyName ?? '').trim().toLowerCase();
+    return !name || this.partyOptions.some(p => p.name.toLowerCase() === name);
+  });
+
+  private get partyOptions(): { name: string; city: string; balance: number }[] {
+    const balances = new Map(this.data.parties.map(p => [p.name.trim().toLowerCase(), p.balance]));
+    const options = this.data.partyMaster.map(p => ({ name: p.name, city: p.city, balance: balances.get(p.name.trim().toLowerCase()) ?? p.openingBalance }));
+    // Names that only exist on invoices (not in the master list yet) are still offered
+    for (const s of this.data.parties) {
+      if (!options.some(o => o.name.trim().toLowerCase() === s.name.trim().toLowerCase())) options.push({ name: s.name, city: '', balance: s.balance });
+    }
+    return options.sort((a, b) => a.name.localeCompare(b.name));
+  }
 
   protected keysOf(product: Product): string[] {
     return product.variants.length ? product.variants.map(v => v.id) : [SINGLE_VARIANT_KEY];

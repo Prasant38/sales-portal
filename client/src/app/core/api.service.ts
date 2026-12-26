@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from './api-base';
-import { Dashboard, Invoice, InvoiceRecord, PartySummary, Product } from './models';
+import { Dashboard, Invoice, InvoiceRecord, Party, PartySummary, Product } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -50,8 +50,22 @@ export class ApiService {
   deleteInvoice(year: number, invoiceNumber: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/invoices/${year}/${encodeURIComponent(invoiceNumber)}`);
   }
-  getParties(year: number): Observable<PartySummary[]> {
-    return this.http.get<PartySummary[]>(`${this.base}/parties`, { params: { year } });
+  getPartySummary(year: number): Observable<PartySummary[]> {
+    return this.http.get<PartySummary[]>(`${this.base}/parties/summary`, { params: { year } });
+  }
+
+  // Party master
+  getParties(): Observable<Party[]> {
+    return this.http.get<Party[]>(`${this.base}/parties`);
+  }
+  createParty(party: Partial<Party>): Observable<Party> {
+    return this.http.post<Party>(`${this.base}/parties`, party);
+  }
+  updateParty(id: string, party: Partial<Party>): Observable<Party> {
+    return this.http.put<Party>(`${this.base}/parties/${id}`, party);
+  }
+  deleteParty(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/parties/${id}`);
   }
   getDashboard(year: number): Observable<Dashboard> {
     return this.http.get<Dashboard>(`${this.base}/dashboard`, { params: { year } });

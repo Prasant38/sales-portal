@@ -10,7 +10,8 @@ export const routes: Routes = [
     children: [
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard').then(m => m.DashboardPage), title: 'Dashboard' },
       { path: 'invoices', loadComponent: () => import('./features/invoices/invoices').then(m => m.InvoicesPage), title: 'Invoices' },
-      { path: 'products', loadComponent: () => import('./features/products/products').then(m => m.ProductsPage), title: 'Products' }
+      { path: 'products', loadComponent: () => import('./features/products/products').then(m => m.ProductsPage), title: 'Products' },
+      { path: 'parties', loadComponent: () => import('./features/parties/parties').then(m => m.PartiesPage), title: 'Party Details' }
     ]
   },
   { path: '**', redirectTo: 'dashboard' }

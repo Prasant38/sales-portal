@@ -39,6 +39,16 @@ export interface PartySummary {
   turnover: number;
 }
 
+export interface Party {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  secondaryPhone: string;
+  openingBalance: number;
+}
+
 export interface MonthStat {
   month: number;
   name: string;

@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+﻿import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -13,7 +13,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { forkJoin } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { InrPipe } from '../../core/inr.pipe';
-import { InvoiceRecord, MONTHS, PartySummary, Product, productTotals } from '../../core/models';
+import { InvoiceRecord, MONTHS, Party, PartySummary, Product, productTotals } from '../../core/models';
 import { YearService } from '../../core/year.service';
 import { ConfirmDialog } from '../../core/confirm-dialog';
 import { InvoiceDialog, InvoiceDialogData } from './invoice-dialog';
@@ -36,6 +36,7 @@ export class InvoicesPage {
   protected readonly months = MONTHS;
   protected products = signal<Product[]>([]);
   protected parties = signal<PartySummary[]>([]);
+  protected partyMaster = signal<Party[]>([]);
   protected invoices = signal<InvoiceRecord[]>([]);
   protected loading = signal(false);
   protected filter = signal('');
@@ -77,11 +78,12 @@ export class InvoicesPage {
   protected reload(): void {
     const year = this.years.selected();
     this.loading.set(true);
-    forkJoin({ products: this.api.getProducts(), invoices: this.api.getInvoices(year), parties: this.api.getParties(year) }).subscribe({
+    forkJoin({ products: this.api.getProducts(), invoices: this.api.getInvoices(year), parties: this.api.getPartySummary(year), partyMaster: this.api.getParties() }).subscribe({
       next: r => {
         this.products.set(r.products);
         this.invoices.set(r.invoices);
         this.parties.set(r.parties);
+        this.partyMaster.set(r.partyMaster);
         this.loading.set(false);
       },
       error: () => this.loading.set(false)
@@ -129,7 +131,7 @@ export class InvoicesPage {
   }
 
   private openDialog(invoice?: InvoiceRecord): void {
-    const data: InvoiceDialogData = { products: this.products(), parties: this.parties(), year: this.years.selected(), invoice };
+    const data: InvoiceDialogData = { products: this.products(), parties: this.parties(), partyMaster: this.partyMaster(), year: this.years.selected(), invoice };
     this.dialog.open<InvoiceDialog, InvoiceDialogData, InvoiceRecord | undefined>(InvoiceDialog, {
       data, width: '960px', maxWidth: '96vw', maxHeight: '92vh', autoFocus: 'first-tabbable'
     }).afterClosed().subscribe(saved => {
@@ -149,3 +151,4 @@ export class InvoicesPage {
     return now.getFullYear() === this.years.selected() ? now.getMonth() + 1 : 0;
   }
 }
+

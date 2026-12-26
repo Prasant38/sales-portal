@@ -1,8 +1,9 @@
 ﻿import { closingBalances, normaliseInvoice, partyKey, partyNames, productTotals, recomputeBalances, round2, lineAmount } from './calc';
 import { HttpError } from './errors';
 import { ExcelStore } from './excelStore';
+import { PartyStore } from './partyStore';
 import { ProductStore } from './productStore';
-import { Invoice, InvoiceRecord, MONTHS, Product, SINGLE_VARIANT_KEY } from './types';
+import { Invoice, InvoiceRecord, MONTHS, PartySummary, Product, SINGLE_VARIANT_KEY } from './types';
 
 /** Serialises all workbook mutations so concurrent requests never clobber each other. */
 class Mutex {
@@ -17,7 +18,7 @@ class Mutex {
 export class InvoiceService {
   private mutex = new Mutex();
 
-  constructor(private products: ProductStore, private excel: ExcelStore) {}
+  constructor(private products: ProductStore, private excel: ExcelStore, private partyStore: PartyStore) {}
 
   /** Makes sure the workbook for the given year exists (creates an empty 12-sheet file otherwise). */
   async ensureYear(year: number): Promise<boolean> {
@@ -54,6 +55,7 @@ export class InvoiceService {
     const products = await this.products.list();
     const inv = this.validate(normaliseInvoice(input, products));
     const { year, month } = splitDate(inv.date);
+    await this.partyStore.ensure(inv.partyName);
     return this.mutex.run(async () => {
       const all = await this.excel.readYear(year, products);
       if (all.some(i => i.invoiceNumber === inv.invoiceNumber)) {
@@ -71,6 +73,7 @@ export class InvoiceService {
     const products = await this.products.list();
     const inv = this.validate(normaliseInvoice(input, products));
     const target = splitDate(inv.date);
+    await this.partyStore.ensure(inv.partyName);
     return this.mutex.run(async () => {
       const all = await this.excel.readYear(year, products);
       const idx = all.findIndex(i => i.invoiceNumber === invoiceNumber);
@@ -135,9 +138,10 @@ export class InvoiceService {
     return false;
   }
 
-  async parties(year: number): Promise<{ name: string; balance: number; invoices: number; turnover: number }[]> {
+  /** Every party (master list plus any name found on invoices) with its balance as of the end of `year`. */
+  async parties(year: number): Promise<PartySummary[]> {
     const all = await this.list(year);
-    const map = new Map<string, { name: string; balance: number; invoices: number; turnover: number }>();
+    const map = new Map<string, PartySummary>();
     for (const inv of all) {
       const key = partyKey(inv.partyName);
       const entry = map.get(key) ?? { name: inv.partyName, balance: 0, invoices: 0, turnover: 0 };
@@ -149,7 +153,7 @@ export class InvoiceService {
     }
     const opening = await this.opening(year, await this.products.list());
     for (const [key, balance] of Object.entries(opening.balances)) {
-      if (!map.has(key) && balance) map.set(key, { name: opening.names[key] ?? key, balance, invoices: 0, turnover: 0 });
+      if (!map.has(key)) map.set(key, { name: opening.names[key] ?? key, balance, invoices: 0, turnover: 0 });
     }
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -236,10 +240,22 @@ export class InvoiceService {
     };
   }
 
-  /** Closing balances (and display names) carried over from earlier years' workbooks. */
+  /**
+   * Balances carried into `year`: the party master's opening balances, overridden by the closing
+   * balances of earlier years' workbooks (chained year after year).
+   */
   private async opening(year: number, products: Product[]): Promise<Opening> {
     const years = (await this.excel.listYears()).filter(y => y < year).sort((a, b) => b - a);
-    if (!years.length) return { balances: {}, names: {} };
+    if (!years.length) {
+      const master = await this.partyStore.list();
+      const balances: Record<string, number> = {};
+      const names: Record<string, string> = {};
+      for (const p of master) {
+        balances[partyKey(p.name)] = p.openingBalance || 0;
+        names[partyKey(p.name)] = p.name;
+      }
+      return { balances, names };
+    }
     // Recurse so that balances chain across several years
     const prev = years[0];
     const prevOpening = await this.opening(prev, products);
@@ -279,5 +295,7 @@ interface Opening {
   balances: Record<string, number>;
   names: Record<string, string>;
 }
+
+
 
 
