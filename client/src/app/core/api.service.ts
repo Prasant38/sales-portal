@@ -54,6 +54,10 @@ export class ApiService {
     return this.http.get<PartySummary[]>(`${this.base}/parties/summary`, { params: { year } });
   }
 
+  exportParties(year: number, ids?: string[]): Observable<Blob> {
+    return this.http.post(`${this.base}/parties/export`, { year, ids }, { responseType: 'blob' });
+  }
+
   // Party master
   getParties(): Observable<Party[]> {
     return this.http.get<Party[]>(`${this.base}/parties`);

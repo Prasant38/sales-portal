@@ -3,22 +3,37 @@
   <span class="spacer"></span>
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
     <mat-icon matPrefix>search</mat-icon>
-    <input matInput placeholder="Search name, city, phone…" (input)="applyFilter($any($event.target).value)" />
+    <input matInput placeholder="Search name, city, phone…" [value]="filter().global" (input)="setGlobalFilter($any($event.target).value)" />
   </mat-form-field>
+  @if (activeFilters()) {
+    <button mat-stroked-button (click)="clearFilters()" matTooltip="Clear all filters"><mat-icon>filter_alt_off</mat-icon> Clear ({{ activeFilters() }})</button>
+  }
+  <button mat-stroked-button [matMenuTriggerFor]="exportMenu" [disabled]="exporting() || !totals().count">
+    <mat-icon>download</mat-icon> Export
+  </button>
+  <mat-menu #exportMenu="matMenu">
+    <button mat-menu-item (click)="exportExcel()"><mat-icon>table_view</mat-icon> Excel (.xlsx)</button>
+    <button mat-menu-item (click)="exportCsv()"><mat-icon>description</mat-icon> CSV</button>
+  </mat-menu>
   <button mat-flat-button (click)="add()"><mat-icon>person_add</mat-icon> New party</button>
 </div>
 
-@if (loading()) { <mat-progress-bar mode="indeterminate" /> }
+@if (loading() || exporting()) { <mat-progress-bar mode="indeterminate" /> }
 
 <div class="card table-card">
   <div class="summary">
-    <span><b>{{ totals().count }}</b> parties</span>
+    <span>
+      <b>{{ totals().count }}</b> @if (totals().count !== totals().total) { of {{ totals().total }} } parties
+      @if (activeFilters()) { <span class="muted">(filtered)</span> }
+    </span>
     <span>Opening balance <b>{{ totals().opening | inr }}</b></span>
     <span>Current balance <b [class.neg]="totals().balance > 0">{{ totals().balance | inr }}</b></span>
+    <span class="muted hint">Number filters accept <code>&gt;1000</code>, <code>&lt;=0</code>, <code>=0</code> or <code>100-500</code></span>
   </div>
 
   <div class="table-wrap">
     <table mat-table [dataSource]="dataSource" matSort matSortActive="name" matSortDirection="asc">
+      <!-- Header cells -->
       <ng-container matColumnDef="name">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Party Name</th>
         <td mat-cell *matCellDef="let p"><b>{{ p.name }}</b></td>
@@ -63,12 +78,30 @@
         </td>
       </ng-container>
 
+      <!-- Filter row: one input per column -->
+      @for (col of columns; track col) {
+        <ng-container [matColumnDef]="'f-' + col">
+          <th mat-header-cell *matHeaderCellDef class="filter-cell" [class.num]="isNumberColumn(col)">
+            @if (col === 'actions') {
+              @if (activeFilters()) {
+                <button mat-icon-button class="small" (click)="clearFilters()" matTooltip="Clear filters" aria-label="Clear filters"><mat-icon>filter_alt_off</mat-icon></button>
+              }
+            } @else {
+              <input class="filter-input" type="text" [attr.aria-label]="'Filter ' + col"
+                     [placeholder]="isNumberColumn(col) ? 'e.g. >0' : 'Filter…'"
+                     [value]="columnFilter(col)" (input)="setColumnFilter(col, $any($event.target).value)" />
+            }
+          </th>
+        </ng-container>
+      }
+
       <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+      <tr mat-header-row *matHeaderRowDef="filterColumns; sticky: true" class="filter-row"></tr>
       <tr mat-row *matRowDef="let row; columns: columns"></tr>
       <tr class="mat-row" *matNoDataRow>
         <td class="mat-cell empty" [attr.colspan]="columns.length">
           @if (!loading()) {
-            @if (dataSource.filter) { No parties match "{{ dataSource.filter }}". }
+            @if (activeFilters()) { No parties match the current filters. <button mat-button (click)="clearFilters()">Clear filters</button> }
             @else { No parties yet. <button mat-button (click)="add()">Add the first party</button> }
           }
         </td>

@@ -4,6 +4,7 @@ import { AuthService, AuthUser } from './auth';
 import { HttpError } from './errors';
 import { ExcelStore, yearKey } from './excelStore';
 import { InvoiceService } from './invoiceService';
+import { buildPartiesWorkbook, partyExportRows } from './partyExport';
 import { PartyStore } from './partyStore';
 import { ProductStore } from './productStore';
 import { Storage } from './storage';
@@ -168,6 +169,16 @@ export function createApp(options: AppOptions): { app: Hono<Env>; services: AppS
   // ---- Parties ------------------------------------------------------------
   app.get('/api/parties', async c => c.json(await parties.list()));
   app.get('/api/parties/summary', async c => c.json(await invoices.parties(parseYear(c.req.query('year') ?? new Date().getFullYear()))));
+  app.post('/api/parties/export', async c => {
+    const { year: yearRaw, ids } = await body(c.req.raw);
+    const year = parseYear(yearRaw ?? new Date().getFullYear());
+    const rows = partyExportRows(await parties.list(), await invoices.parties(year), Array.isArray(ids) ? ids.map(String) : undefined);
+    const bytes = await buildPartiesWorkbook(rows, year);
+    return c.body(bytes as unknown as ArrayBuffer, 200, {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="Parties-${year}.xlsx"`
+    });
+  });
   app.post('/api/parties', async c => {
     const party = await parties.create(await body(c.req.raw));
     // Opening balances seed the running balance, so the workbooks' Balance column must be refreshed
